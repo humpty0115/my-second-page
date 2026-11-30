@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1565c0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="近くのトイレ">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231565c0'/%3E%3Cpath d='M32 12c-8 0-14 6-14 14 0 10 14 26 14 26s14-16 14-26c0-8-6-14-14-14z' fill='%23fff'/%3E%3Ccircle cx='32' cy='26' r='5' fill='%231565c0'/%3E%3C/svg%3E">
 <title>近くのトイレとゴミ箱</title>
 <meta name="description" content="街を歩いていてトイレに行きたいときやゴミを捨てたいとき、架空の町の地図で一番近いトイレ・ゴミ箱を探せるページです。">
 <style>
@@ -66,6 +72,38 @@ input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid
 .map-help{position:absolute;left:8px;top:8px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:.78rem;font-weight:700;pointer-events:none}
 .map-help.add{background:var(--warn-bg);color:var(--warn);border-color:var(--warn)}
 .map-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+/* 現在地の追跡 */
+.track{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg)}
+.track .btn{width:100%}
+.track .btn.on{background:var(--me);border-color:var(--me);color:#fff}
+.track-status{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:.82rem;color:var(--sub);min-height:1.4em}
+.track-status .live{width:10px;height:10px;border-radius:50%;background:var(--pin-off);flex:none}
+.track-status .live.on{background:var(--ok);animation:pulse 1.4s infinite}
+.track-status .live.err{background:var(--bad)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(30,122,70,.5)}70%{box-shadow:0 0 0 10px rgba(30,122,70,0)}100%{box-shadow:0 0 0 0 rgba(30,122,70,0)}}
+@media (prefers-reduced-motion: reduce){ .track-status .live.on{animation:none} }
+.track-opts{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:.84rem}
+.track-opts label{display:flex;align-items:center;gap:6px;min-height:36px}
+.track-opts input{width:20px;height:20px;min-height:0;padding:0;accent-color:var(--accent)}
+/* スマホ用の下部バー */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--card);border-top:1px solid var(--line);
+  padding:8px 12px calc(8px + env(safe-area-inset-bottom));display:none;box-shadow:0 -4px 16px rgba(0,0,0,.08)}
+.dock-in{max-width:720px;margin:0 auto;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
+.dock .arrow svg{width:36px;height:36px;display:block}
+.dock .d-name{font-weight:800;font-size:.95rem;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dock .d-sub{font-size:.8rem;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dock .d-btn{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 12px;min-height:44px;font-weight:800;font-size:.85rem;white-space:nowrap}
+.dock .d-btn.on{background:var(--me);border-color:var(--me);color:#fff}
+@media (max-width:760px){
+  .dock{display:block}
+  .wrap{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+  .toast{bottom:calc(86px + env(safe-area-inset-bottom))}
+  header h1{font-size:1.25rem}
+  header p{font-size:.85rem;margin-bottom:10px}
+  .card{padding:14px;border-radius:14px}
+  .hero .name{font-size:1.2rem}
+  .hero .big b{font-size:1.75rem}
+}
 .legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:.78rem;color:var(--sub)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 
@@ -141,6 +179,15 @@ dialog h3{margin:0 0 10px}
       <span><i style="background:var(--pin-off)"></i>営業時間外・条件外</span>
       <span>1目盛り＝100m</span>
     </div>
+    <div class="track">
+      <button type="button" class="btn primary" id="trackBtn" aria-pressed="false">📍 現在地を追いかける</button>
+      <div class="track-status" aria-live="polite"><span class="live" id="liveDot"></span><span id="trackMsg">オフ：地図をタップして現在地を決めています</span></div>
+      <div class="track-opts">
+        <label><input type="checkbox" id="optWake" checked>画面を消さない</label>
+        <label><input type="checkbox" id="optVibe" checked>一番近い場所が変わったら振動</label>
+      </div>
+      <p class="note" style="margin:6px 0 0">地図は架空の町なので、追いかけ始めた場所を地図上の現在地として、そこから歩いた方向と距離を地図に反映します。ずれたら地図の正しい場所をタップすると合わせ直せます。</p>
+    </div>
     <div class="map-tools">
       <button type="button" class="btn" id="addMode">＋ トイレを追加</button>
       <button type="button" class="btn" id="resetMe">現在地を駅前に戻す</button>
@@ -201,6 +248,14 @@ dialog h3{margin:0 0 10px}
     </div>
   </form>
 </dialog>
+
+<div class="dock" id="dock" aria-live="polite">
+  <div class="dock-in">
+    <span class="arrow" id="dArrow"></span>
+    <span style="min-width:0"><span class="d-name" id="dName" style="display:block"></span><span class="d-sub" id="dSub" style="display:block"></span></span>
+    <button type="button" class="d-btn" id="dTrack" aria-pressed="false">📍 追跡</button>
+  </div>
+</div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -384,7 +439,9 @@ dialog h3{margin:0 0 10px}
       var hit = e.target.closest && e.target.closest("[data-id]");
       if(hit && !adding){ select(hit.getAttribute("data-id")); return; }
       if(adding){ pendingPos = {x:x, y:y}; openDialog(null); return; }
-      st.me = {x:x, y:y}; st.selected = null; save(); render();
+      st.me = {x:x, y:y}; st.selected = null;
+      if(trk.on && trk.last){ trk.anchorGeo = {lat:trk.last.lat, lng:trk.last.lng}; trk.anchorMap = {x:x, y:y}; toast("現在地をここに合わせました"); }
+      save(); render();
     });
   }
 
@@ -406,6 +463,8 @@ dialog h3{margin:0 0 10px}
       var title = el("title", {}, g); title.textContent = tl.n;
     });
     var me = el("g", {transform:"translate(" + st.me.x + " " + st.me.y + ")", "pointer-events":"none"}, dynLayer);
+    // 追跡中は位置の誤差（精度）を円で表示
+    if(trk.on && trk.last) el("circle", {r:Math.max(30, Math.min(300, trk.last.acc)), fill:"var(--me)", "fill-opacity":.12, stroke:"var(--me)", "stroke-opacity":.4, "stroke-width":2}, me);
     el("circle", {r:30, fill:"var(--me)", opacity:.2}, me);
     el("circle", {r:14, fill:"var(--me)", stroke:"#fff", "stroke-width":4}, me);
   }
@@ -470,7 +529,87 @@ dialog h3{margin:0 0 10px}
       }).join("");
     }
     drawDyn(rows, target);
+    updateDock(target, nearest);
   }
+
+  // ===== スマホ下部バー =====
+  var lastNearestId = null;
+  function updateDock(target, nearest){
+    if(!target){
+      $("dArrow").innerHTML = "";
+      $("dName").textContent = "条件に合う" + M().name + "がありません";
+      $("dSub").textContent = "条件をゆるめてください";
+    }else{
+      var deg = bearing(target.tl);
+      $("dArrow").innerHTML = arrowSvg(deg);
+      $("dName").textContent = target.tl.n;
+      $("dSub").textContent = (nearest && target.tl.id === nearest.tl.id ? "一番近い" + M().name : "選んだ" + M().name) + "・徒歩" + fmtMin(target.d) + "・" + fmtDist(target.d) + "・" + dirName(deg);
+    }
+    // 追跡中に一番近い場所が変わったら知らせる
+    var nid = nearest ? st.mode + ":" + nearest.tl.id : null;
+    if(trk.on && lastNearestId && nid && nid !== lastNearestId){
+      toast("一番近い" + M().name + "が「" + nearest.tl.n + "」に変わりました");
+      if($("optVibe").checked && navigator.vibrate){ try{ navigator.vibrate([120, 60, 120]); }catch(e){} }
+    }
+    lastNearestId = nid;
+  }
+
+  // ===== 現在地の追跡（ブラウザの位置情報機能） =====
+  var trk = {on:false, watchId:null, anchorGeo:null, anchorMap:null, last:null, moved:0, prev:null, lock:null};
+  function geoDelta(a, b){
+    var dy = (b.lat - a.lat) * 110540;
+    var dx = (b.lng - a.lng) * 111320 * Math.cos(a.lat * Math.PI / 180);
+    return {dx:dx, dy:dy};
+  }
+  function setTrackUi(state, msg){
+    var on = trk.on;
+    $("trackBtn").textContent = on ? "■ 追いかけるのをやめる" : "📍 現在地を追いかける";
+    $("trackBtn").classList.toggle("on", on); $("trackBtn").setAttribute("aria-pressed", on);
+    $("dTrack").textContent = on ? "■ 停止" : "📍 追跡";
+    $("dTrack").classList.toggle("on", on); $("dTrack").setAttribute("aria-pressed", on);
+    $("liveDot").className = "live" + (state === "on" ? " on" : state === "err" ? " err" : "");
+    $("trackMsg").textContent = msg;
+  }
+  function fmtClock(d){ return d.getHours() + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()); }
+  function onFix(pos){
+    var c = pos.coords, fix = {lat:c.latitude, lng:c.longitude, acc:Math.round(c.accuracy || 0), time:new Date(pos.timestamp || Date.now())};
+    if(!trk.anchorGeo){ trk.anchorGeo = {lat:fix.lat, lng:fix.lng}; trk.anchorMap = {x:st.me.x, y:st.me.y}; }
+    if(trk.prev){ var m = geoDelta(trk.prev, fix); var step = Math.sqrt(m.dx*m.dx + m.dy*m.dy); if(step > 2 && step < 500) trk.moved += step; }
+    trk.prev = fix; trk.last = fix;
+    var d = geoDelta(trk.anchorGeo, fix);
+    var x = trk.anchorMap.x + d.dx, y = trk.anchorMap.y - d.dy;   // 地図は北が上
+    var outside = x < 0 || x > 1000 || y < 0 || y > 1000;
+    st.me = {x:Math.round(Math.max(0, Math.min(1000, x))), y:Math.round(Math.max(0, Math.min(1000, y)))};
+    save(); render();
+    setTrackUi("on", "追跡中・誤差 ±" + fix.acc + "m・更新 " + fmtClock(fix.time) + "・歩いた距離 " + fmtDist(trk.moved) + (outside ? "・地図の外に出ました" : ""));
+  }
+  function onGeoErr(err){
+    var msg = err && err.code === 1 ? "位置情報の利用が許可されていません。ブラウザの設定で、このページの位置情報を「許可」にしてください。"
+      : err && err.code === 3 ? "位置情報の取得に時間がかかっています。空が見える場所で待つか、もう一度お試しください。"
+      : "位置情報を取得できませんでした。電波の良い場所で、もう一度お試しください。";
+    if(err && err.code === 1){ stopTrack(); setTrackUi("err", msg); }
+    else setTrackUi(trk.last ? "on" : "err", msg);
+  }
+  function requestWake(){
+    if(!trk.on || !$("optWake").checked || !("wakeLock" in navigator)) return;
+    navigator.wakeLock.request("screen").then(function(l){ trk.lock = l; }).catch(function(){});
+  }
+  function releaseWake(){ if(trk.lock){ try{ trk.lock.release(); }catch(e){} trk.lock = null; } }
+  function startTrack(){
+    if(!("geolocation" in navigator)){ setTrackUi("err", "このブラウザは位置情報に対応していません。地図をタップして現在地を決めてください。"); return; }
+    if(window.isSecureContext === false){ setTrackUi("err", "位置情報は https のページでのみ使えます。公開ページ（https://〜）から開いてください。"); return; }
+    trk.on = true; trk.anchorGeo = null; trk.prev = null; trk.moved = 0; trk.last = null; lastNearestId = null;
+    setTrackUi("wait", "現在地を探しています…（位置情報の許可を求められたら「許可」を押してください）");
+    trk.watchId = navigator.geolocation.watchPosition(onFix, onGeoErr, {enableHighAccuracy:true, maximumAge:3000, timeout:20000});
+    requestWake();
+  }
+  function stopTrack(){
+    if(trk.watchId != null) navigator.geolocation.clearWatch(trk.watchId);
+    trk.on = false; trk.watchId = null; releaseWake();
+    setTrackUi("off", "オフ：地図をタップして現在地を決めています");
+    render();
+  }
+  function toggleTrack(){ if(trk.on) stopTrack(); else startTrack(); }
 
   // ===== 追加・編集 =====
   function setAddMode(on){
@@ -525,7 +664,7 @@ dialog h3{margin:0 0 10px}
     document.querySelectorAll(".modes button").forEach(function(b){
       b.addEventListener("click", function(){
         var m = b.getAttribute("data-mode"); if(m === st.mode) return;
-        st.mode = m; st.selected = null; save(); applyMode(); render();
+        st.mode = m; st.selected = null; lastNearestId = null; save(); applyMode(); render();
       });
     });
 
@@ -543,7 +682,16 @@ dialog h3{margin:0 0 10px}
       var b = e.target.closest("button[data-id]"); if(b) select(b.getAttribute("data-id"));
     });
     $("addMode").addEventListener("click", function(){ setAddMode(!adding); });
-    $("resetMe").addEventListener("click", function(){ st.me = {x:DEF_ME.x, y:DEF_ME.y}; st.selected = null; save(); render(); });
+    $("resetMe").addEventListener("click", function(){
+      st.me = {x:DEF_ME.x, y:DEF_ME.y}; st.selected = null;
+      if(trk.on && trk.last){ trk.anchorGeo = {lat:trk.last.lat, lng:trk.last.lng}; trk.anchorMap = {x:st.me.x, y:st.me.y}; }
+      save(); render();
+    });
+    $("trackBtn").addEventListener("click", toggleTrack);
+    $("dTrack").addEventListener("click", toggleTrack);
+    $("optWake").addEventListener("change", function(){ if(this.checked) requestWake(); else releaseWake(); });
+    // 画面を戻したときに、画面を消さない設定をかけ直す
+    document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "visible") requestWake(); });
 
     $("fCancel").addEventListener("click", function(){ closeDialog(); editing = null; });
     $("dlgForm").addEventListener("submit", function(e){
