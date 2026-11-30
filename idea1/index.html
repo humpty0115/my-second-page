@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>近くのトイレ</title>
-<meta name="description" content="街を歩いていてトイレに行きたくなったとき、架空の町の地図で一番近いトイレを探せるページです。">
+<title>近くのトイレとゴミ箱</title>
+<meta name="description" content="街を歩いていてトイレに行きたいときやゴミを捨てたいとき、架空の町の地図で一番近いトイレ・ゴミ箱を探せるページです。">
 <style>
 :root{
   --bg:#f4f6f8; --card:#ffffff; --ink:#1d2430; --sub:#5d6878; --line:#dde3ea;
@@ -109,14 +109,24 @@ dialog h3{margin:0 0 10px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:.9rem;opacity:0;transition:.25s;pointer-events:none;z-index:60;max-width:calc(100% - 32px)}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 .note{color:var(--sub);font-size:.78rem;margin-top:8px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:5px;margin-bottom:14px}
+.modes button{border:0;background:transparent;color:var(--sub);font-weight:800;font-size:1rem;padding:10px;border-radius:10px;min-height:48px;display:flex;align-items:center;justify-content:center;gap:6px}
+.modes button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
+.modes button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.modes .cnt{font-size:.75rem;font-weight:700;opacity:.85}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>近くのトイレ</h1>
-    <p>地図で今いる場所をタップすると、一番近いトイレと歩いてかかる時間が分かります。</p>
+    <h1>近くのトイレとゴミ箱</h1>
+    <p>探したいものを選び、地図で今いる場所をタップすると、一番近い場所と歩いてかかる時間が分かります。</p>
   </header>
+
+  <div class="modes" role="tablist" aria-label="探すもの">
+    <button type="button" role="tab" data-mode="toilet" aria-selected="true"><span aria-hidden="true">🚻</span>トイレ</button>
+    <button type="button" role="tab" data-mode="trash" aria-selected="false"><span aria-hidden="true">🗑️</span>ゴミ箱</button>
+  </div>
 
   <section class="card hero" id="hero" aria-live="polite"></section>
 
@@ -127,7 +137,7 @@ dialog h3{margin:0 0 10px}
     </div>
     <div class="legend">
       <span><i style="background:var(--me)"></i>現在地</span>
-      <span><i style="background:var(--pin)"></i>使えるトイレ</span>
+      <span><i style="background:var(--pin)"></i>使える<span class="mName">トイレ</span></span>
       <span><i style="background:var(--pin-off)"></i>営業時間外・条件外</span>
       <span>1目盛り＝100m</span>
     </div>
@@ -139,14 +149,7 @@ dialog h3{margin:0 0 10px}
 
   <section class="card">
     <h2>条件をしぼる</h2>
-    <div class="chips" id="filters">
-      <label class="chip"><input type="checkbox" value="open" checked><span>今開いている</span></label>
-      <label class="chip"><input type="checkbox" value="free"><span>無料</span></label>
-      <label class="chip"><input type="checkbox" value="wheel"><span>車いす対応</span></label>
-      <label class="chip"><input type="checkbox" value="baby"><span>おむつ台</span></label>
-      <label class="chip"><input type="checkbox" value="washlet"><span>温水洗浄便座</span></label>
-      <label class="chip"><input type="checkbox" value="nobuy"><span>買い物なしで使える</span></label>
-    </div>
+    <div class="chips" id="filters"></div>
 
     <div class="field">
       <label class="l" for="speed">歩く速さ <output id="speedOut">ふつう（80m/分）</output></label>
@@ -177,7 +180,7 @@ dialog h3{margin:0 0 10px}
   <section class="card">
     <h2 id="listTitle">近い順</h2>
     <ul class="list" id="list"></ul>
-    <p class="note">※ 地図とトイレの情報は架空の「さくら町」のものです。「＋ トイレを追加」で、知っているトイレを自分で登録できます（このブラウザにだけ保存されます）。</p>
+    <p class="note" id="listNote"></p>
   </section>
 </div>
 
@@ -190,14 +193,8 @@ dialog h3{margin:0 0 10px}
       <div><label for="fOpen" style="font-weight:700;font-size:.9rem">開く時刻</label><input type="time" id="fOpen" value="00:00"></div>
       <div><label for="fClose" style="font-weight:700;font-size:.9rem">閉まる時刻</label><input type="time" id="fClose" value="23:59"></div>
     </div>
-    <div class="chips" style="margin-top:12px" id="fTags">
-      <label class="chip"><input type="checkbox" value="free" checked><span>無料</span></label>
-      <label class="chip"><input type="checkbox" value="wheel"><span>車いす対応</span></label>
-      <label class="chip"><input type="checkbox" value="baby"><span>おむつ台</span></label>
-      <label class="chip"><input type="checkbox" value="washlet"><span>温水洗浄便座</span></label>
-      <label class="chip"><input type="checkbox" value="nobuy" checked><span>買い物なしで使える</span></label>
-    </div>
-    <button type="button" class="del" id="fDel" hidden>このトイレを削除する</button>
+    <div class="chips" style="margin-top:12px" id="fTags"></div>
+    <button type="button" class="del" id="fDel" hidden>削除する</button>
     <div class="dlg-btns">
       <button type="button" class="btn" id="fCancel">やめる</button>
       <button type="submit" class="btn primary">保存する</button>
@@ -229,12 +226,51 @@ dialog h3{margin:0 0 10px}
     {id:"b13", n:"総合体育館", x:820, y:820, h:["09:00","21:30"], closed:[2], t:["free","wheel","baby","nobuy"], memo:"火曜休館"},
     {id:"b14", n:"北町 児童公園", x:640, y:110, h:["06:00","20:00"], t:["free","nobuy"], memo:"小さな公園の入口"}
   ];
-  var TAGNAME = {free:"無料", wheel:"車いす", baby:"おむつ台", washlet:"温水洗浄", nobuy:"買い物なしOK"};
+  BASE.forEach(function(x){ x.kind = "toilet"; });
+
+  // 架空の町「さくら町」のゴミ箱データ
+  var TRASH = [
+    {id:"g1", n:"さくら町駅 改札内ゴミ箱", x:510, y:540, h:["05:00","01:00"], t:["burn","pet","can","paper"], memo:"改札を入った柱の横（入場券が必要）"},
+    {id:"g2", n:"駅前広場 分別ゴミ箱", x:450, y:620, h:"24h", t:["burn","pet","can","nobuy"], memo:"時計の下・分別して捨てる"},
+    {id:"g3", n:"自販機横 回収ボックス（駅東）", x:560, y:500, h:"24h", t:["pet","can","nobuy"], memo:"飲み物の容器のみ"},
+    {id:"g4", n:"コンビニ さくら町中央店", x:625, y:480, h:"24h", t:["burn","pet","can"], memo:"店内で買った物のゴミのみ"},
+    {id:"g5", n:"さくらモール フードコート", x:690, y:610, h:["10:00","21:00"], t:["burn","pet","can","paper","nobuy"], memo:"2階・返却口の横"},
+    {id:"g6", n:"さくら公園 ゴミ箱", x:260, y:160, h:["06:00","22:00"], t:["burn","pet","can","nobuy"], memo:"東の入口と噴水の横"},
+    {id:"g7", n:"自販機横 回収ボックス（公園前）", x:350, y:270, h:"24h", t:["pet","can","nobuy"], memo:"飲み物の容器のみ"},
+    {id:"g8", n:"バス停 さくら町役場前", x:800, y:290, h:"24h", t:["pet","can","nobuy"], memo:"ベンチの横"},
+    {id:"g9", n:"川沿い遊歩道 ゴミ箱", x:140, y:680, h:["07:00","19:00"], t:["burn","pet","can","nobuy"], memo:"桜橋のたもと"},
+    {id:"g10", n:"コンビニ 南町店", x:570, y:850, h:"24h", t:["burn","pet","can"], memo:"店内で買った物のゴミのみ"},
+    {id:"g11", n:"自販機横 回収ボックス（南町）", x:420, y:800, h:"24h", t:["pet","can","nobuy"], memo:"飲み物の容器のみ"},
+    {id:"g12", n:"観光案内所 前", x:370, y:490, h:["09:00","18:00"], t:["burn","pet","paper","nobuy"], memo:"パンフレットの回収箱もあり"},
+    {id:"g13", n:"総合体育館 ロビー", x:810, y:800, h:["09:00","21:30"], closed:[2], t:["burn","pet","can","nobuy"], memo:"火曜休館"}
+  ];
+  TRASH.forEach(function(x){ x.kind = "trash"; });
+
+  var MODES = {
+    toilet:{
+      name:"トイレ", pin:"WC", data:BASE,
+      tags:{free:"無料", wheel:"車いす", baby:"おむつ台", washlet:"温水洗浄", nobuy:"買い物なしOK"},
+      chips:[["open","今開いている"],["free","無料"],["wheel","車いす対応"],["baby","おむつ台"],["washlet","温水洗浄便座"],["nobuy","買い物なしで使える"]],
+      formChips:[["free","無料",true],["wheel","車いす対応"],["baby","おむつ台"],["washlet","温水洗浄便座"],["nobuy","買い物なしで使える",true]],
+      defFilters:["open"],
+      noneHint:"条件をゆるめるか、「今開いている」を外してみてください。"
+    },
+    trash:{
+      name:"ゴミ箱", pin:"ゴミ", data:TRASH,
+      tags:{burn:"燃えるゴミ", pet:"ペットボトル", can:"缶・びん", paper:"紙くず", nobuy:"誰でも捨てられる"},
+      chips:[["open","今使える"],["burn","燃えるゴミ"],["pet","ペットボトル"],["can","缶・びん"],["paper","紙くず"],["nobuy","買い物なしで捨てられる"]],
+      formChips:[["burn","燃えるゴミ",true],["pet","ペットボトル",true],["can","缶・びん",true],["paper","紙くず"],["nobuy","誰でも捨てられる",true]],
+      defFilters:["open","nobuy"],
+      noneHint:"条件をゆるめてみてください。見つからないときは、持ち帰って家で捨てましょう。"
+    }
+  };
+  function M(){ return MODES[st.mode]; }
+
   var DAYS = ["日","月","火","水","木","金","土"];
   var KEY = "toilet-finder-v1";
   var DEF_ME = {x:470, y:560};
 
-  var st = {me:{x:DEF_ME.x, y:DEF_ME.y}, filters:["open"], speed:80, range:500, custom:[], selected:null};
+  var st = {mode:"toilet", me:{x:DEF_ME.x, y:DEF_ME.y}, filters:{toilet:["open"], trash:["open","nobuy"]}, speed:80, range:500, custom:[], selected:null};
   var adding = false, editing = null, pendingPos = null;
   var useNow = true;
 
@@ -246,17 +282,23 @@ dialog h3{margin:0 0 10px}
       var s = JSON.parse(localStorage.getItem(KEY) || "null");
       if(s){
         if(s.me && isFinite(s.me.x)) st.me = s.me;
-        if(Array.isArray(s.filters)) st.filters = s.filters;
+        if(Array.isArray(s.filters)) st.filters.toilet = s.filters;   // 以前の保存形式
+        else if(s.filters && typeof s.filters === "object"){
+          if(Array.isArray(s.filters.toilet)) st.filters.toilet = s.filters.toilet;
+          if(Array.isArray(s.filters.trash)) st.filters.trash = s.filters.trash;
+        }
+        if(MODES[s.mode]) st.mode = s.mode;
         if(s.speed) st.speed = s.speed;
         if(s.range) st.range = s.range;
         if(Array.isArray(s.custom)) st.custom = s.custom;
+        st.custom.forEach(function(c){ if(!c.kind) c.kind = "toilet"; });
       }
     }catch(e){}
   }
   function save(){
-    try{ localStorage.setItem(KEY, JSON.stringify({me:st.me, filters:st.filters, speed:st.speed, range:st.range, custom:st.custom})); }catch(e){}
+    try{ localStorage.setItem(KEY, JSON.stringify({mode:st.mode, me:st.me, filters:st.filters, speed:st.speed, range:st.range, custom:st.custom})); }catch(e){}
   }
-  function all(){ return BASE.concat(st.custom); }
+  function all(){ return M().data.concat(st.custom.filter(function(c){ return c.kind === st.mode; })); }
 
   // ===== 計算 =====
   function toMin(s){ var p = s.split(":"); return (+p[0]) * 60 + (+p[1]); }
@@ -288,7 +330,7 @@ dialog h3{margin:0 0 10px}
     var ns = nowState();
     return all().map(function(tl){
       var open = isOpen(tl, ns);
-      var okTags = st.filters.every(function(f){ return f === "open" ? open : (tl.t || []).indexOf(f) !== -1; });
+      var okTags = st.filters[st.mode].every(function(f){ return f === "open" ? open : (tl.t || []).indexOf(f) !== -1; });
       var d = walkDist(tl);
       return {tl:tl, open:open, ok:okTags, d:d, inRange:d <= st.range, soon:open ? closeInfo(tl, ns) : null};
     }).sort(function(a, b){ return a.d - b.d; });
@@ -359,8 +401,8 @@ dialog h3{margin:0 0 10px}
       var isT = target && target.tl.id === tl.id;
       el("circle", {r:isT ? 30 : 22, fill:r.ok ? "var(--pin)" : "var(--pin-off)", stroke:isT ? "var(--me)" : "var(--card)", "stroke-width":isT ? 6 : 4}, g);
       var tx = el("text", {y:8, "text-anchor":"middle", "font-size":isT ? "24" : "20", "font-weight":"800", fill:"#fff"}, g);
-      tx.textContent = r.ok && idx < 9 ? String(idx + 1) : (tl.custom ? "★" : "WC");
-      if(tx.textContent === "WC") tx.setAttribute("font-size", "14");
+      tx.textContent = r.ok && idx < 9 ? String(idx + 1) : (tl.custom ? "★" : M().pin);
+      if(tx.textContent === M().pin) tx.setAttribute("font-size", "14");
       var title = el("title", {}, g); title.textContent = tl.n;
     });
     var me = el("g", {transform:"translate(" + st.me.x + " " + st.me.y + ")", "pointer-events":"none"}, dynLayer);
@@ -374,8 +416,9 @@ dialog h3{margin:0 0 10px}
   }
   function tagsHtml(r){
     var h = "";
-    h += r.open ? (r.soon != null ? '<span class="tag warn">あと' + r.soon + '分で閉まる</span>' : '<span class="tag ok">開いています</span>') : '<span class="tag bad">営業時間外</span>';
-    (r.tl.t || []).forEach(function(t){ h += '<span class="tag">' + TAGNAME[t] + '</span>'; });
+    h += r.open ? (r.soon != null ? '<span class="tag warn">あと' + r.soon + '分で' + (st.mode === "trash" ? "使えなくなる" : "閉まる") + '</span>' : '<span class="tag ok">' + (st.mode === "trash" ? "今使えます" : "開いています") + '</span>') : '<span class="tag bad">営業時間外</span>';
+    if(r.open && !r.ok) h += '<span class="tag bad">条件に合わない</span>';
+    (r.tl.t || []).forEach(function(t){ if(M().tags[t]) h += '<span class="tag">' + M().tags[t] + '</span>'; });
     return h;
   }
 
@@ -393,19 +436,19 @@ dialog h3{margin:0 0 10px}
     // ヒーロー
     var hero = $("hero");
     if(!target){
-      hero.innerHTML = '<div class="k">条件に合うトイレがありません</div><p class="muted" style="margin:6px 0 0">条件をゆるめるか、「今開いている」を外してみてください。</p>';
+      hero.innerHTML = '<div class="k">条件に合う' + M().name + 'がありません</div><p class="muted" style="margin:6px 0 0">' + M().noneHint + '</p>';
     }else{
       var isNearest = nearest && target.tl.id === nearest.tl.id;
       var deg = bearing(target.tl);
       hero.innerHTML =
-        '<div class="k">' + (isNearest ? "一番近いトイレ" : "選んだトイレ") + (target.inRange ? "" : "（探す範囲の外）") + '</div>' +
+        '<div class="k">' + (isNearest ? "一番近い" : "選んだ") + M().name + (target.inRange ? "" : "（探す範囲の外）") + '</div>' +
         '<div class="name">' + esc(target.tl.n) + '</div>' +
         '<div class="big"><div><b>' + fmtMin(target.d) + '</b> <span>徒歩</span></div><div><b>' + fmtDist(target.d) + '</b> <span>道なりの目安</span></div>' +
         '<div class="dir">' + arrowSvg(deg) + dirName(deg) + 'の方向</div></div>' +
         '<div class="muted">' + esc(target.tl.memo || "") + (target.tl.memo ? "・" : "") + hoursText(target.tl) + '</div>' +
         '<div class="tags">' + tagsHtml(target) + '</div>' +
-        (!isNearest && nearest ? '<button type="button" class="btn block" id="backNearest" style="margin-top:10px">一番近いトイレに戻す</button>' : "") +
-        (target.tl.custom ? '<button type="button" class="btn block" id="editSel" style="margin-top:8px">このトイレを編集</button>' : "");
+        (!isNearest && nearest ? '<button type="button" class="btn block" id="backNearest" style="margin-top:10px">一番近い' + M().name + 'に戻す</button>' : "") +
+        (target.tl.custom ? '<button type="button" class="btn block" id="editSel" style="margin-top:8px">この' + M().name + 'を編集</button>' : "");
       var bn = $("backNearest"); if(bn) bn.onclick = function(){ st.selected = null; render(); };
       var ed = $("editSel"); if(ed) ed.onclick = function(){ openDialog(target.tl); };
     }
@@ -414,7 +457,7 @@ dialog h3{margin:0 0 10px}
     var shown = rows.filter(function(r){ return r.inRange; });
     $("listTitle").textContent = "近い順（" + st.range + "m以内：使えるのは " + inRange.length + " か所）";
     if(!shown.length){
-      $("list").innerHTML = '<li class="empty">' + st.range + 'm以内にトイレがありません。「探す範囲」を広げてください。</li>';
+      $("list").innerHTML = '<li class="empty">' + st.range + 'm以内に' + M().name + 'がありません。「探す範囲」を広げてください。</li>';
     }else{
       $("list").innerHTML = shown.map(function(r){
         var i = usable.indexOf(r);
@@ -432,20 +475,18 @@ dialog h3{margin:0 0 10px}
   // ===== 追加・編集 =====
   function setAddMode(on){
     adding = on;
-    $("addMode").textContent = on ? "追加をやめる" : "＋ トイレを追加";
+    $("addMode").textContent = on ? "追加をやめる" : "＋ " + M().name + "を追加";
     $("addMode").classList.toggle("primary", on);
     $("mapHelp").textContent = on ? "追加したい場所を地図でタップ" : "地図をタップして現在地を設定";
     $("mapHelp").classList.toggle("add", on);
   }
   function openDialog(tl){
     editing = tl;
-    $("dlgTitle").textContent = tl ? "トイレを編集" : "トイレを追加";
+    $("dlgTitle").textContent = M().name + (tl ? "を編集" : "を追加");
+    $("fTags").innerHTML = chipsHtml(M().formChips, function(c){ return tl ? (tl.t || []).indexOf(c[0]) !== -1 : !!c[2]; });
     $("fName").value = tl ? tl.n : "";
     $("fOpen").value = tl && tl.h !== "24h" ? tl.h[0] : "00:00";
     $("fClose").value = tl && tl.h !== "24h" ? tl.h[1] : "23:59";
-    document.querySelectorAll("#fTags input").forEach(function(c){
-      c.checked = tl ? (tl.t || []).indexOf(c.value) !== -1 : (c.value === "free" || c.value === "nobuy");
-    });
     $("fDel").hidden = !tl;
     if(typeof $("dlg").showModal === "function") $("dlg").showModal(); else $("dlg").setAttribute("open", "");
     setTimeout(function(){ $("fName").focus(); }, 30);
@@ -460,15 +501,38 @@ dialog h3{margin:0 0 10px}
     var d = new Date(); $("day").value = d.getDay(); $("time").value = pad(d.getHours()) + ":" + pad(d.getMinutes()); useNow = true;
   }
 
+  function chipsHtml(list, isOn){
+    return list.map(function(c){
+      return '<label class="chip"><input type="checkbox" value="' + c[0] + '"' + (isOn(c) ? " checked" : "") + '><span>' + c[1] + '</span></label>';
+    }).join("");
+  }
+  // 探すもの（トイレ・ゴミ箱）を切り替える
+  function applyMode(){
+    var m = M();
+    document.querySelectorAll(".modes button").forEach(function(b){ b.setAttribute("aria-selected", b.getAttribute("data-mode") === st.mode); });
+    $("filters").innerHTML = chipsHtml(m.chips, function(c){ return st.filters[st.mode].indexOf(c[0]) !== -1; });
+    document.querySelectorAll(".mName").forEach(function(e){ e.textContent = m.name; });
+    $("listNote").textContent = "※ 地図と" + m.name + "の情報は架空の「さくら町」のものです。「＋ " + m.name + "を追加」で、知っている" + m.name + "を自分で登録できます（このブラウザにだけ保存されます）。";
+    $("map").setAttribute("aria-label", "さくら町の" + m.name + "の地図。タップした場所が現在地になります。");
+    document.title = "近くの" + m.name + "｜トイレとゴミ箱";
+    setAddMode(false);
+  }
+
   function bind(){
     $("speed").value = st.speed; $("speedOut").textContent = speedLabel(st.speed);
     $("range").value = st.range; $("rangeOut").textContent = st.range + "m以内";
-    document.querySelectorAll("#filters input").forEach(function(c){ c.checked = st.filters.indexOf(c.value) !== -1; });
+
+    document.querySelectorAll(".modes button").forEach(function(b){
+      b.addEventListener("click", function(){
+        var m = b.getAttribute("data-mode"); if(m === st.mode) return;
+        st.mode = m; st.selected = null; save(); applyMode(); render();
+      });
+    });
 
     $("speed").addEventListener("input", function(){ st.speed = +this.value; $("speedOut").textContent = speedLabel(st.speed); save(); render(); });
     $("range").addEventListener("input", function(){ st.range = +this.value; $("rangeOut").textContent = st.range + "m以内"; save(); render(); });
     $("filters").addEventListener("change", function(){
-      st.filters = Array.prototype.map.call(document.querySelectorAll("#filters input:checked"), function(c){ return c.value; });
+      st.filters[st.mode] = Array.prototype.map.call(document.querySelectorAll("#filters input:checked"), function(c){ return c.value; });
       st.selected = null; save(); render();
     });
     $("day").addEventListener("change", function(){ useNow = false; render(); });
@@ -492,7 +556,7 @@ dialog h3{margin:0 0 10px}
         editing.n = name; editing.h = h; editing.t = tags;
       }else{
         var id = "c" + Date.now();
-        st.custom.push({id:id, n:name, x:pendingPos.x, y:pendingPos.y, h:h, t:tags, memo:"自分で追加", custom:true});
+        st.custom.push({id:id, kind:st.mode, n:name, x:pendingPos.x, y:pendingPos.y, h:h, t:tags, memo:"自分で追加", custom:true});
         st.selected = id;
         setAddMode(false);
       }
@@ -516,6 +580,7 @@ dialog h3{margin:0 0 10px}
   setNow();
   initMap();
   bind();
+  applyMode();
   render();
 })();
 </script>
