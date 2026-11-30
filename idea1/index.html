@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>近くのトイレ</title>
+<meta name="description" content="街を歩いていてトイレに行きたくなったとき、架空の町の地図で一番近いトイレを探せるページです。">
+<style>
+:root{
+  --bg:#f4f6f8; --card:#ffffff; --ink:#1d2430; --sub:#5d6878; --line:#dde3ea;
+  --accent:#1565c0; --accent-ink:#ffffff; --soft:#e6f0fb;
+  --ok:#1e7a46; --ok-bg:#e2f3e8; --warn:#9a6200; --warn-bg:#fbf0d8; --bad:#b3261e; --bad-bg:#fde5e3;
+  --map-bg:#eef1ec; --road:#ffffff; --road-edge:#d4d9d2; --park:#cfe6c4; --water:#bcd9ef; --bldg:#e2e0da;
+  --pin:#1565c0; --pin-off:#9aa4b1; --me:#e53935;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#14181e; --card:#1e242c; --ink:#e8edf3; --sub:#a3adba; --line:#323a45;
+    --accent:#6aa8f0; --accent-ink:#14181e; --soft:#1f3048;
+    --ok:#7fd1a0; --ok-bg:#1b3226; --warn:#f0bd5a; --warn-bg:#382d17; --bad:#ff8a80; --bad-bg:#3d2220;
+    --map-bg:#1f2620; --road:#3a423c; --road-edge:#2b322d; --park:#2c4428; --water:#1f3a52; --bldg:#2b2f33;
+    --pin:#6aa8f0; --pin-off:#5d6672; --me:#ff6f61;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14181e; --card:#1e242c; --ink:#e8edf3; --sub:#a3adba; --line:#323a45;
+  --accent:#6aa8f0; --accent-ink:#14181e; --soft:#1f3048;
+  --ok:#7fd1a0; --ok-bg:#1b3226; --warn:#f0bd5a; --warn-bg:#382d17; --bad:#ff8a80; --bad-bg:#3d2220;
+  --map-bg:#1f2620; --road:#3a423c; --road-edge:#2b322d; --park:#2c4428; --water:#1f3a52; --bldg:#2b2f33;
+  --pin:#6aa8f0; --pin-off:#5d6672; --me:#ff6f61;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);line-height:1.55;font-size:16px;
+  font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",Meiryo,system-ui,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:16px 16px 64px}
+header h1{font-size:1.4rem;margin:4px 0 2px}
+header p{margin:0 0 14px;color:var(--sub);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.card h2{font-size:1rem;margin:0 0 10px}
+.muted{color:var(--sub);font-size:.85rem}
+button{font:inherit;cursor:pointer}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+.btn{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:10px 14px;min-height:46px;font-weight:700}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.block{width:100%}
+
+/* 一番近いトイレ */
+.hero{border:2px solid var(--accent);background:var(--soft)}
+.hero .k{font-size:.85rem;font-weight:700;color:var(--accent)}
+.hero .name{font-size:1.35rem;font-weight:800;margin:2px 0}
+.hero .big{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;margin:6px 0}
+.hero .big b{font-size:2rem;font-variant-numeric:tabular-nums;line-height:1}
+.hero .big span{font-size:.85rem;color:var(--sub)}
+.dir{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.dir svg{width:28px;height:28px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tag{font-size:.75rem;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);color:var(--sub)}
+.tag.ok{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.tag.warn{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.tag.bad{background:var(--bad-bg);color:var(--bad);border-color:transparent}
+
+/* 地図 */
+.map-wrap{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--map-bg);touch-action:manipulation}
+#map{display:block;width:100%;height:auto;cursor:crosshair}
+.map-help{position:absolute;left:8px;top:8px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:.78rem;font-weight:700;pointer-events:none}
+.map-help.add{background:var(--warn-bg);color:var(--warn);border-color:var(--warn)}
+.map-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:.78rem;color:var(--sub)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+
+/* 条件 */
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;pointer-events:none;width:auto;min-height:0}
+.chip span{display:inline-block;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font-size:.88rem;cursor:pointer;user-select:none}
+.chip input:checked + span{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chip input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
+.field{margin-top:14px}
+.field label.l{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:.9rem;margin-bottom:4px}
+.field label.l output{font-variant-numeric:tabular-nums;color:var(--accent)}
+input[type=range]{padding:0;border:0;background:transparent;min-height:36px;accent-color:var(--accent)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* 一覧 */
+.list{list-style:none;margin:0;padding:0}
+.list li{border-bottom:1px solid var(--line)}
+.list li:last-child{border-bottom:0}
+.list button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:32px 1fr auto;gap:10px;align-items:center;width:100%;padding:10px 4px;cursor:pointer}
+.list button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
+.list li.sel button{background:var(--soft);border-radius:10px}
+.num{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:.85rem;background:var(--pin);color:var(--accent-ink)}
+.num.off{background:var(--pin-off)}
+.list .nm{font-weight:700}
+.list .sub{display:block;color:var(--sub);font-size:.8rem}
+.list .dist{text-align:right;font-variant-numeric:tabular-nums}
+.list .dist b{display:block;font-size:1.05rem}
+.list .dist small{color:var(--sub);font-size:.78rem}
+.empty{color:var(--sub);text-align:center;padding:14px}
+
+/* 追加フォーム */
+dialog{border:0;border-radius:16px;padding:0;max-width:min(440px,calc(100% - 32px));width:100%;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog form{padding:16px}
+dialog h3{margin:0 0 10px}
+.dlg-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.del{color:var(--bad);background:transparent;border:0;font-weight:700;padding:8px 0;margin-top:6px;min-height:40px}
+
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:.9rem;opacity:0;transition:.25s;pointer-events:none;z-index:60;max-width:calc(100% - 32px)}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.note{color:var(--sub);font-size:.78rem;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>近くのトイレ</h1>
+    <p>地図で今いる場所をタップすると、一番近いトイレと歩いてかかる時間が分かります。</p>
+  </header>
+
+  <section class="card hero" id="hero" aria-live="polite"></section>
+
+  <section class="card">
+    <div class="map-wrap">
+      <svg id="map" viewBox="0 0 1000 1000" role="img" aria-label="さくら町の地図。タップした場所が現在地になります。"></svg>
+      <div class="map-help" id="mapHelp">地図をタップして現在地を設定</div>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--me)"></i>現在地</span>
+      <span><i style="background:var(--pin)"></i>使えるトイレ</span>
+      <span><i style="background:var(--pin-off)"></i>営業時間外・条件外</span>
+      <span>1目盛り＝100m</span>
+    </div>
+    <div class="map-tools">
+      <button type="button" class="btn" id="addMode">＋ トイレを追加</button>
+      <button type="button" class="btn" id="resetMe">現在地を駅前に戻す</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>条件をしぼる</h2>
+    <div class="chips" id="filters">
+      <label class="chip"><input type="checkbox" value="open" checked><span>今開いている</span></label>
+      <label class="chip"><input type="checkbox" value="free"><span>無料</span></label>
+      <label class="chip"><input type="checkbox" value="wheel"><span>車いす対応</span></label>
+      <label class="chip"><input type="checkbox" value="baby"><span>おむつ台</span></label>
+      <label class="chip"><input type="checkbox" value="washlet"><span>温水洗浄便座</span></label>
+      <label class="chip"><input type="checkbox" value="nobuy"><span>買い物なしで使える</span></label>
+    </div>
+
+    <div class="field">
+      <label class="l" for="speed">歩く速さ <output id="speedOut">ふつう（80m/分）</output></label>
+      <input type="range" id="speed" min="40" max="120" step="10" value="80">
+    </div>
+
+    <div class="field">
+      <label class="l" for="range">探す範囲 <output id="rangeOut">500m以内</output></label>
+      <input type="range" id="range" min="100" max="1500" step="100" value="500">
+    </div>
+
+    <div class="field row2">
+      <div>
+        <label class="l" for="day">曜日</label>
+        <select id="day">
+          <option value="0">日曜</option><option value="1">月曜</option><option value="2">火曜</option>
+          <option value="3">水曜</option><option value="4">木曜</option><option value="5">金曜</option><option value="6">土曜</option>
+        </select>
+      </div>
+      <div>
+        <label class="l" for="time">時刻</label>
+        <input type="time" id="time">
+      </div>
+    </div>
+    <button type="button" class="btn block" id="nowBtn" style="margin-top:8px">曜日と時刻を「今」に戻す</button>
+  </section>
+
+  <section class="card">
+    <h2 id="listTitle">近い順</h2>
+    <ul class="list" id="list"></ul>
+    <p class="note">※ 地図とトイレの情報は架空の「さくら町」のものです。「＋ トイレを追加」で、知っているトイレを自分で登録できます（このブラウザにだけ保存されます）。</p>
+  </section>
+</div>
+
+<dialog id="dlg">
+  <form method="dialog" id="dlgForm">
+    <h3 id="dlgTitle">トイレを追加</h3>
+    <label class="l" for="fName" style="font-weight:700;font-size:.9rem">名前</label>
+    <input id="fName" required maxlength="30" placeholder="例：〇〇ビル1階">
+    <div class="row2" style="margin-top:10px">
+      <div><label for="fOpen" style="font-weight:700;font-size:.9rem">開く時刻</label><input type="time" id="fOpen" value="00:00"></div>
+      <div><label for="fClose" style="font-weight:700;font-size:.9rem">閉まる時刻</label><input type="time" id="fClose" value="23:59"></div>
+    </div>
+    <div class="chips" style="margin-top:12px" id="fTags">
+      <label class="chip"><input type="checkbox" value="free" checked><span>無料</span></label>
+      <label class="chip"><input type="checkbox" value="wheel"><span>車いす対応</span></label>
+      <label class="chip"><input type="checkbox" value="baby"><span>おむつ台</span></label>
+      <label class="chip"><input type="checkbox" value="washlet"><span>温水洗浄便座</span></label>
+      <label class="chip"><input type="checkbox" value="nobuy" checked><span>買い物なしで使える</span></label>
+    </div>
+    <button type="button" class="del" id="fDel" hidden>このトイレを削除する</button>
+    <div class="dlg-btns">
+      <button type="button" class="btn" id="fCancel">やめる</button>
+      <button type="submit" class="btn primary">保存する</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ===== 架空の町「さくら町」のトイレデータ（座標はメートル、北が上） =====
+  // h: [開く時刻, 閉まる時刻]（"24h" は終日）, closed: 休みの曜日
+  var BASE = [
+    {id:"b1", n:"さくら町駅 改札外トイレ", x:500, y:520, h:"24h", t:["free","wheel","baby","washlet","nobuy"], memo:"駅の東口を出てすぐ左"},
+    {id:"b2", n:"駅前広場 公衆トイレ", x:430, y:600, h:"24h", t:["free","wheel","nobuy"], memo:"バス乗り場の横"},
+    {id:"b3", n:"コンビニ さくら町中央店", x:620, y:470, h:"24h", t:["free","washlet"], memo:"店員さんに一声かけて利用"},
+    {id:"b4", n:"さくらモール 2階", x:700, y:620, h:["10:00","21:00"], t:["free","wheel","baby","washlet","nobuy"], memo:"エスカレーターを上がって右奥"},
+    {id:"b5", n:"市民図書館 1階", x:300, y:380, h:["09:00","19:00"], closed:[1], t:["free","wheel","baby","washlet","nobuy"], memo:"月曜休館"},
+    {id:"b6", n:"さくら公園 トイレ", x:240, y:170, h:["06:00","22:00"], t:["free","wheel","nobuy"], memo:"噴水の北側"},
+    {id:"b7", n:"川沿い遊歩道 トイレ", x:120, y:700, h:["07:00","19:00"], t:["free","nobuy"], memo:"桜橋のたもと"},
+    {id:"b8", n:"カフェ こもれび", x:560, y:300, h:["08:00","20:00"], closed:[3], t:["washlet"], memo:"注文した人のみ・水曜定休"},
+    {id:"b9", n:"町役場 本庁舎", x:820, y:250, h:["08:30","17:15"], closed:[0,6], t:["free","wheel","baby","washlet","nobuy"], memo:"平日のみ"},
+    {id:"b10", n:"ガソリンスタンド 東通り", x:900, y:520, h:["06:00","23:00"], t:["free"], memo:"スタッフに声をかけて"},
+    {id:"b11", n:"コンビニ 南町店", x:560, y:860, h:"24h", t:["free","washlet"], memo:"店員さんに一声かけて利用"},
+    {id:"b12", n:"さくら町 観光案内所", x:380, y:470, h:["09:00","18:00"], t:["free","wheel","baby","washlet","nobuy"], memo:"駅の西口すぐ"},
+    {id:"b13", n:"総合体育館", x:820, y:820, h:["09:00","21:30"], closed:[2], t:["free","wheel","baby","nobuy"], memo:"火曜休館"},
+    {id:"b14", n:"北町 児童公園", x:640, y:110, h:["06:00","20:00"], t:["free","nobuy"], memo:"小さな公園の入口"}
+  ];
+  var TAGNAME = {free:"無料", wheel:"車いす", baby:"おむつ台", washlet:"温水洗浄", nobuy:"買い物なしOK"};
+  var DAYS = ["日","月","火","水","木","金","土"];
+  var KEY = "toilet-finder-v1";
+  var DEF_ME = {x:470, y:560};
+
+  var st = {me:{x:DEF_ME.x, y:DEF_ME.y}, filters:["open"], speed:80, range:500, custom:[], selected:null};
+  var adding = false, editing = null, pendingPos = null;
+  var useNow = true;
+
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function pad(n){ return (n < 10 ? "0" : "") + n; }
+  function load(){
+    try{
+      var s = JSON.parse(localStorage.getItem(KEY) || "null");
+      if(s){
+        if(s.me && isFinite(s.me.x)) st.me = s.me;
+        if(Array.isArray(s.filters)) st.filters = s.filters;
+        if(s.speed) st.speed = s.speed;
+        if(s.range) st.range = s.range;
+        if(Array.isArray(s.custom)) st.custom = s.custom;
+      }
+    }catch(e){}
+  }
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify({me:st.me, filters:st.filters, speed:st.speed, range:st.range, custom:st.custom})); }catch(e){}
+  }
+  function all(){ return BASE.concat(st.custom); }
+
+  // ===== 計算 =====
+  function toMin(s){ var p = s.split(":"); return (+p[0]) * 60 + (+p[1]); }
+  function nowState(){ return {day:+$("day").value, min:toMin($("time").value || "12:00")}; }
+  function isOpen(tl, ns){
+    if(tl.closed && tl.closed.indexOf(ns.day) !== -1) return false;
+    if(tl.h === "24h") return true;
+    var o = toMin(tl.h[0]), c = toMin(tl.h[1]);
+    return c > o ? (ns.min >= o && ns.min < c) : (ns.min >= o || ns.min < c);
+  }
+  function hoursText(tl){
+    var s = tl.h === "24h" ? "24時間" : tl.h[0] + "〜" + tl.h[1];
+    if(tl.closed && tl.closed.length) s += "（" + tl.closed.map(function(d){ return DAYS[d]; }).join("・") + "休み）";
+    return s;
+  }
+  function closeInfo(tl, ns){
+    if(tl.h === "24h") return null;
+    var c = toMin(tl.h[1]), left = c - ns.min; if(left < 0) left += 1440;
+    return left <= 30 ? left : null;
+  }
+  // 道なりの距離の目安：直線距離の1.25倍
+  function walkDist(tl){ var dx = tl.x - st.me.x, dy = tl.y - st.me.y; return Math.sqrt(dx*dx + dy*dy) * 1.25; }
+  function bearing(tl){ return (Math.atan2(tl.x - st.me.x, -(tl.y - st.me.y)) * 180 / Math.PI + 360) % 360; }
+  function dirName(deg){ return ["北","北東","東","南東","南","南西","西","北西"][Math.round(deg / 45) % 8]; }
+  function fmtDist(m){ return m >= 1000 ? (Math.round(m / 100) / 10) + "km" : (Math.round(m / 10) * 10) + "m"; }
+  function fmtMin(m){ var v = Math.max(1, Math.ceil(m / st.speed)); return v + "分"; }
+
+  function evaluate(){
+    var ns = nowState();
+    return all().map(function(tl){
+      var open = isOpen(tl, ns);
+      var okTags = st.filters.every(function(f){ return f === "open" ? open : (tl.t || []).indexOf(f) !== -1; });
+      var d = walkDist(tl);
+      return {tl:tl, open:open, ok:okTags, d:d, inRange:d <= st.range, soon:open ? closeInfo(tl, ns) : null};
+    }).sort(function(a, b){ return a.d - b.d; });
+  }
+
+  // ===== 地図 =====
+  var SVGNS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent){
+    var e = document.createElementNS(SVGNS, tag);
+    for(var k in attrs) e.setAttribute(k, attrs[k]);
+    if(parent) parent.appendChild(e);
+    return e;
+  }
+  function drawBase(g){
+    // 川・公園・建物・道路・駅
+    el("path", {d:"M0 640 C 120 660, 160 760, 60 1000 L0 1000 Z", fill:"var(--water)"}, g);
+    el("path", {d:"M0 620 C 150 640, 210 760, 110 1000", fill:"none", stroke:"var(--water)", "stroke-width":"40"}, g);
+    el("rect", {x:150, y:90, width:200, height:160, rx:16, fill:"var(--park)"}, g);
+    el("rect", {x:590, y:70, width:110, height:80, rx:12, fill:"var(--park)"}, g);
+    [[260,330,120,90],[650,560,150,110],[770,200,110,90],[760,770,140,100],[330,420,110,80]].forEach(function(b){
+      el("rect", {x:b[0], y:b[1], width:b[2], height:b[3], rx:6, fill:"var(--bldg)"}, g);
+    });
+    var roads = [[0,520,1000,520,26],[500,0,500,1000,26],[0,280,1000,280,16],[0,800,1000,800,16],[250,0,250,1000,14],[760,0,760,1000,16],[620,280,620,1000,10],[0,400,500,400,10]];
+    roads.forEach(function(r){ el("line", {x1:r[0], y1:r[1], x2:r[2], y2:r[3], stroke:"var(--road-edge)", "stroke-width":r[4] + 4, "stroke-linecap":"round"}, g); });
+    roads.forEach(function(r){ el("line", {x1:r[0], y1:r[1], x2:r[2], y2:r[3], stroke:"var(--road)", "stroke-width":r[4], "stroke-linecap":"round"}, g); });
+    // 線路
+    el("line", {x1:0, y1:540, x2:1000, y2:540, stroke:"var(--sub)", "stroke-width":4, "stroke-dasharray":"18 10", opacity:.6}, g);
+    el("rect", {x:450, y:525, width:100, height:30, rx:6, fill:"var(--sub)", opacity:.85}, g);
+    var lbls = [[500,580,"さくら町駅"],[250,180,"さくら公園"],[645,100,"児童公園"],[150,900,"さくら川"],[725,690,"さくらモール"]];
+    lbls.forEach(function(l){ var t = el("text", {x:l[0], y:l[1], "text-anchor":"middle", "font-size":"26", "font-weight":"700", fill:"var(--sub)"}, g); t.textContent = l[2]; });
+    // 方位
+    var c = el("g", {transform:"translate(940 60)"}, g);
+    el("circle", {r:30, fill:"var(--card)", stroke:"var(--line)"}, c);
+    el("path", {d:"M0 -22 L8 4 L0 0 L-8 4 Z", fill:"var(--me)"}, c);
+    var n = el("text", {y:22, "text-anchor":"middle", "font-size":"16", "font-weight":"800", fill:"var(--ink)"}, c); n.textContent = "北";
+    // 縮尺
+    el("line", {x1:40, y1:960, x2:140, y2:960, stroke:"var(--ink)", "stroke-width":4}, g);
+    var s = el("text", {x:90, y:945, "text-anchor":"middle", "font-size":"20", fill:"var(--ink)"}, g); s.textContent = "100m";
+  }
+
+  var baseLayer, dynLayer;
+  function initMap(){
+    var svg = $("map");
+    el("rect", {x:0, y:0, width:1000, height:1000, fill:"var(--map-bg)"}, svg);
+    baseLayer = el("g", {}, svg); drawBase(baseLayer);
+    dynLayer = el("g", {}, svg);
+    svg.addEventListener("click", function(e){
+      var pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+      var p = pt.matrixTransform(svg.getScreenCTM().inverse());
+      var x = Math.max(0, Math.min(1000, Math.round(p.x))), y = Math.max(0, Math.min(1000, Math.round(p.y)));
+      var hit = e.target.closest && e.target.closest("[data-id]");
+      if(hit && !adding){ select(hit.getAttribute("data-id")); return; }
+      if(adding){ pendingPos = {x:x, y:y}; openDialog(null); return; }
+      st.me = {x:x, y:y}; st.selected = null; save(); render();
+    });
+  }
+
+  function drawDyn(rows, target){
+    while(dynLayer.firstChild) dynLayer.removeChild(dynLayer.firstChild);
+    el("circle", {cx:st.me.x, cy:st.me.y, r:st.range / 1.25, fill:"var(--accent)", "fill-opacity":.07, stroke:"var(--accent)", "stroke-opacity":.35, "stroke-dasharray":"8 8", "stroke-width":2}, dynLayer);
+    if(target){
+      el("line", {x1:st.me.x, y1:st.me.y, x2:target.tl.x, y2:target.tl.y, stroke:"var(--me)", "stroke-width":5, "stroke-dasharray":"12 9", "stroke-linecap":"round"}, dynLayer);
+    }
+    var usable = rows.filter(function(r){ return r.ok; });
+    rows.forEach(function(r){
+      var tl = r.tl, idx = usable.indexOf(r);
+      var g = el("g", {"data-id":tl.id, transform:"translate(" + tl.x + " " + tl.y + ")", style:"cursor:pointer"}, dynLayer);
+      var isT = target && target.tl.id === tl.id;
+      el("circle", {r:isT ? 30 : 22, fill:r.ok ? "var(--pin)" : "var(--pin-off)", stroke:isT ? "var(--me)" : "var(--card)", "stroke-width":isT ? 6 : 4}, g);
+      var tx = el("text", {y:8, "text-anchor":"middle", "font-size":isT ? "24" : "20", "font-weight":"800", fill:"#fff"}, g);
+      tx.textContent = r.ok && idx < 9 ? String(idx + 1) : (tl.custom ? "★" : "WC");
+      if(tx.textContent === "WC") tx.setAttribute("font-size", "14");
+      var title = el("title", {}, g); title.textContent = tl.n;
+    });
+    var me = el("g", {transform:"translate(" + st.me.x + " " + st.me.y + ")", "pointer-events":"none"}, dynLayer);
+    el("circle", {r:30, fill:"var(--me)", opacity:.2}, me);
+    el("circle", {r:14, fill:"var(--me)", stroke:"#fff", "stroke-width":4}, me);
+  }
+
+  // ===== 描画 =====
+  function arrowSvg(deg){
+    return '<svg viewBox="-14 -14 28 28" aria-hidden="true"><circle r="13" fill="var(--accent)"/><path d="M0 -8 L6 5 L0 2 L-6 5 Z" fill="var(--accent-ink)" transform="rotate(' + deg.toFixed(0) + ')"/></svg>';
+  }
+  function tagsHtml(r){
+    var h = "";
+    h += r.open ? (r.soon != null ? '<span class="tag warn">あと' + r.soon + '分で閉まる</span>' : '<span class="tag ok">開いています</span>') : '<span class="tag bad">営業時間外</span>';
+    (r.tl.t || []).forEach(function(t){ h += '<span class="tag">' + TAGNAME[t] + '</span>'; });
+    return h;
+  }
+
+  function select(id){ st.selected = id; render(); var li = document.querySelector('#list li[data-id="' + id + '"]'); if(li) li.scrollIntoView({block:"nearest", behavior:"smooth"}); }
+
+  function render(){
+    var rows = evaluate();
+    var usable = rows.filter(function(r){ return r.ok; });
+    var inRange = usable.filter(function(r){ return r.inRange; });
+    var target = null;
+    if(st.selected) target = rows.filter(function(r){ return r.tl.id === st.selected; })[0] || null;
+    var nearest = usable[0] || null;
+    if(!target) target = nearest;
+
+    // ヒーロー
+    var hero = $("hero");
+    if(!target){
+      hero.innerHTML = '<div class="k">条件に合うトイレがありません</div><p class="muted" style="margin:6px 0 0">条件をゆるめるか、「今開いている」を外してみてください。</p>';
+    }else{
+      var isNearest = nearest && target.tl.id === nearest.tl.id;
+      var deg = bearing(target.tl);
+      hero.innerHTML =
+        '<div class="k">' + (isNearest ? "一番近いトイレ" : "選んだトイレ") + (target.inRange ? "" : "（探す範囲の外）") + '</div>' +
+        '<div class="name">' + esc(target.tl.n) + '</div>' +
+        '<div class="big"><div><b>' + fmtMin(target.d) + '</b> <span>徒歩</span></div><div><b>' + fmtDist(target.d) + '</b> <span>道なりの目安</span></div>' +
+        '<div class="dir">' + arrowSvg(deg) + dirName(deg) + 'の方向</div></div>' +
+        '<div class="muted">' + esc(target.tl.memo || "") + (target.tl.memo ? "・" : "") + hoursText(target.tl) + '</div>' +
+        '<div class="tags">' + tagsHtml(target) + '</div>' +
+        (!isNearest && nearest ? '<button type="button" class="btn block" id="backNearest" style="margin-top:10px">一番近いトイレに戻す</button>' : "") +
+        (target.tl.custom ? '<button type="button" class="btn block" id="editSel" style="margin-top:8px">このトイレを編集</button>' : "");
+      var bn = $("backNearest"); if(bn) bn.onclick = function(){ st.selected = null; render(); };
+      var ed = $("editSel"); if(ed) ed.onclick = function(){ openDialog(target.tl); };
+    }
+
+    // 一覧
+    var shown = rows.filter(function(r){ return r.inRange; });
+    $("listTitle").textContent = "近い順（" + st.range + "m以内：使えるのは " + inRange.length + " か所）";
+    if(!shown.length){
+      $("list").innerHTML = '<li class="empty">' + st.range + 'm以内にトイレがありません。「探す範囲」を広げてください。</li>';
+    }else{
+      $("list").innerHTML = shown.map(function(r){
+        var i = usable.indexOf(r);
+        var sel = target && target.tl.id === r.tl.id;
+        return '<li data-id="' + esc(r.tl.id) + '"' + (sel ? ' class="sel"' : '') + '><button type="button" data-id="' + esc(r.tl.id) + '">' +
+          '<span class="num' + (r.ok ? '' : ' off') + '">' + (r.ok ? i + 1 : "−") + '</span>' +
+          '<span><span class="nm">' + esc(r.tl.n) + (r.tl.custom ? ' ★' : '') + '</span><span class="sub">' +
+          (r.ok ? (r.soon != null ? 'あと' + r.soon + '分で閉まる・' : '') : (r.open ? '条件に合わない・' : '営業時間外・')) + hoursText(r.tl) + '</span></span>' +
+          '<span class="dist"><b>' + fmtMin(r.d) + '</b><small>' + fmtDist(r.d) + '・' + dirName(bearing(r.tl)) + '</small></span></button></li>';
+      }).join("");
+    }
+    drawDyn(rows, target);
+  }
+
+  // ===== 追加・編集 =====
+  function setAddMode(on){
+    adding = on;
+    $("addMode").textContent = on ? "追加をやめる" : "＋ トイレを追加";
+    $("addMode").classList.toggle("primary", on);
+    $("mapHelp").textContent = on ? "追加したい場所を地図でタップ" : "地図をタップして現在地を設定";
+    $("mapHelp").classList.toggle("add", on);
+  }
+  function openDialog(tl){
+    editing = tl;
+    $("dlgTitle").textContent = tl ? "トイレを編集" : "トイレを追加";
+    $("fName").value = tl ? tl.n : "";
+    $("fOpen").value = tl && tl.h !== "24h" ? tl.h[0] : "00:00";
+    $("fClose").value = tl && tl.h !== "24h" ? tl.h[1] : "23:59";
+    document.querySelectorAll("#fTags input").forEach(function(c){
+      c.checked = tl ? (tl.t || []).indexOf(c.value) !== -1 : (c.value === "free" || c.value === "nobuy");
+    });
+    $("fDel").hidden = !tl;
+    if(typeof $("dlg").showModal === "function") $("dlg").showModal(); else $("dlg").setAttribute("open", "");
+    setTimeout(function(){ $("fName").focus(); }, 30);
+  }
+  function closeDialog(){ if($("dlg").close) $("dlg").close(); else $("dlg").removeAttribute("open"); }
+
+  function toast(m){ var t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function(){ t.classList.remove("on"); }, 1700); }
+
+  // ===== 入力 =====
+  function speedLabel(v){ return (v <= 50 ? "ゆっくり" : v <= 70 ? "ややゆっくり" : v <= 90 ? "ふつう" : v <= 100 ? "やや早足" : "早足") + "（" + v + "m/分）"; }
+  function setNow(){
+    var d = new Date(); $("day").value = d.getDay(); $("time").value = pad(d.getHours()) + ":" + pad(d.getMinutes()); useNow = true;
+  }
+
+  function bind(){
+    $("speed").value = st.speed; $("speedOut").textContent = speedLabel(st.speed);
+    $("range").value = st.range; $("rangeOut").textContent = st.range + "m以内";
+    document.querySelectorAll("#filters input").forEach(function(c){ c.checked = st.filters.indexOf(c.value) !== -1; });
+
+    $("speed").addEventListener("input", function(){ st.speed = +this.value; $("speedOut").textContent = speedLabel(st.speed); save(); render(); });
+    $("range").addEventListener("input", function(){ st.range = +this.value; $("rangeOut").textContent = st.range + "m以内"; save(); render(); });
+    $("filters").addEventListener("change", function(){
+      st.filters = Array.prototype.map.call(document.querySelectorAll("#filters input:checked"), function(c){ return c.value; });
+      st.selected = null; save(); render();
+    });
+    $("day").addEventListener("change", function(){ useNow = false; render(); });
+    $("time").addEventListener("input", function(){ useNow = false; render(); });
+    $("nowBtn").addEventListener("click", function(){ setNow(); render(); toast("今の曜日と時刻にしました"); });
+
+    $("list").addEventListener("click", function(e){
+      var b = e.target.closest("button[data-id]"); if(b) select(b.getAttribute("data-id"));
+    });
+    $("addMode").addEventListener("click", function(){ setAddMode(!adding); });
+    $("resetMe").addEventListener("click", function(){ st.me = {x:DEF_ME.x, y:DEF_ME.y}; st.selected = null; save(); render(); });
+
+    $("fCancel").addEventListener("click", function(){ closeDialog(); editing = null; });
+    $("dlgForm").addEventListener("submit", function(e){
+      e.preventDefault();
+      var name = $("fName").value.trim(); if(!name){ $("fName").focus(); return; }
+      var o = $("fOpen").value || "00:00", c = $("fClose").value || "23:59";
+      var h = (o === "00:00" && (c === "23:59" || c === "00:00")) ? "24h" : [o, c];
+      var tags = Array.prototype.map.call(document.querySelectorAll("#fTags input:checked"), function(x){ return x.value; });
+      if(editing){
+        editing.n = name; editing.h = h; editing.t = tags;
+      }else{
+        var id = "c" + Date.now();
+        st.custom.push({id:id, n:name, x:pendingPos.x, y:pendingPos.y, h:h, t:tags, memo:"自分で追加", custom:true});
+        st.selected = id;
+        setAddMode(false);
+      }
+      editing = null; pendingPos = null;
+      closeDialog(); save(); render(); toast("保存しました");
+    });
+    $("fDel").addEventListener("click", function(){
+      if(!editing) return;
+      if(!confirm("「" + editing.n + "」を削除しますか？")) return;
+      var id = editing.id;
+      st.custom = st.custom.filter(function(x){ return x.id !== id; });
+      if(st.selected === id) st.selected = null;
+      editing = null; closeDialog(); save(); render(); toast("削除しました");
+    });
+
+    // 「今」を使っている間は1分ごとに更新
+    setInterval(function(){ if(useNow){ setNow(); render(); } }, 60000);
+  }
+
+  load();
+  setNow();
+  initMap();
+  bind();
+  render();
+})();
+</script>
+</body>
+</html>
