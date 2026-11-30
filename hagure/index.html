@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lost Tour Card</title>
+<meta name="description" content="A card for tour travelers in Japan who get separated from their group: show the meeting point in Japanese to taxi drivers or station staff, with a countdown to the meeting time.">
+<style>
+:root{
+  --bg:#f5f3ee; --card:#fff; --ink:#1f2328; --sub:#5f6670; --line:#dfdbd2;
+  --accent:#c8102e; --accent-ink:#fff; --soft:#fbeaec;
+  --ok:#1f7a45; --ok-bg:#e3f3e9; --warn:#9a6200; --warn-bg:#fcf0d6; --bad:#b3261e; --bad-bg:#fde4e2;
+  --show-bg:#ffffff; --show-ink:#111111;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#16181b; --card:#212429; --ink:#eceef1; --sub:#a4abb5; --line:#353a41;
+    --accent:#ff6b7f; --accent-ink:#16181b; --soft:#3a2328;
+    --ok:#7cd3a0; --ok-bg:#1c3326; --warn:#f0bd5a; --warn-bg:#3a2f18; --bad:#ff8a80; --bad-bg:#3e2220;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#16181b; --card:#212429; --ink:#eceef1; --sub:#a4abb5; --line:#353a41;
+  --accent:#ff6b7f; --accent-ink:#16181b; --soft:#3a2328;
+  --ok:#7cd3a0; --ok-bg:#1c3326; --warn:#f0bd5a; --warn-bg:#3a2f18; --bad:#ff8a80; --bad-bg:#3e2220;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);line-height:1.55;font-size:16px;
+  font-family:system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP","Noto Sans SC","Noto Sans KR",sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:16px 16px 72px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0 14px}
+.brand{font-weight:800;font-size:1.15rem;display:flex;align-items:center;gap:8px}
+.brand .mark{width:28px;height:28px;border-radius:8px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:.95rem}
+select,input,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+textarea{min-height:72px;resize:vertical}
+.lang{width:auto;min-height:38px;padding:6px 10px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:16px}
+.tabs button{border:0;background:transparent;color:var(--sub);font:inherit;font-weight:700;padding:10px;border-radius:9px;cursor:pointer;min-height:44px}
+.tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:1.02rem}
+.muted{color:var(--sub);font-size:.88rem}
+button{font:inherit;cursor:pointer}
+.btn{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:12px 14px;min-height:48px;font-weight:700;width:100%}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-size:1.08rem}
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
+
+/* countdown */
+.count{text-align:center;padding:18px 12px;border-radius:16px;margin-bottom:14px;border:2px solid transparent}
+.count .lbl{font-size:.9rem;font-weight:700}
+.count .big{font-size:2.6rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15;margin:4px 0}
+.count .at{font-size:.95rem}
+.c-ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+.c-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn)}
+.c-bad{background:var(--bad-bg);color:var(--bad);border-color:var(--bad)}
+
+.place .jp{font-size:1.25rem;font-weight:800;margin:2px 0}
+.place .en{color:var(--sub)}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;margin-top:12px;font-size:.95rem}
+.kv dt{color:var(--sub)}
+.kv dd{margin:0;word-break:break-word}
+.steps{margin:0;padding-left:1.3em}
+.steps li{margin:6px 0}
+.who{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.who label{position:relative}
+.who input{position:absolute;opacity:0;pointer-events:none}
+.who span{display:flex;flex-direction:column;align-items:center;gap:2px;border:2px solid var(--line);border-radius:12px;padding:10px 4px;text-align:center;cursor:pointer;font-size:.86rem;font-weight:600;background:var(--bg);height:100%}
+.who span i{font-style:normal;font-size:1.5rem}
+.who input:checked + span{border-color:var(--accent);background:var(--soft)}
+.who input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
+
+/* form */
+.f{display:block;font-weight:700;font-size:.9rem;margin:14px 0 6px}
+.f small{font-weight:400;color:var(--sub)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.share{display:flex;gap:8px;margin-top:8px}
+.share input{font-size:.8rem}
+.share .btn{width:auto;white-space:nowrap}
+.preview-note{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:.85rem;margin-top:12px}
+
+/* full-screen Japanese card */
+.show{position:fixed;inset:0;background:var(--show-bg);color:var(--show-ink);z-index:50;display:flex;flex-direction:column;overflow:auto;
+  padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+.show[hidden]{display:none}
+.show-bar{display:flex;gap:8px;align-items:center;margin-bottom:12px;color:#444;font-size:.85rem}
+.show-bar input[type=range]{flex:1;accent-color:#c8102e;min-height:32px;padding:0;border:0;background:transparent}
+.show-bar button{border:1px solid #ccc;background:#f4f4f4;color:#111;border-radius:10px;padding:8px 12px;min-height:40px;font-weight:700}
+.show-body{flex:1;font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",Meiryo,sans-serif;font-size:calc(var(--fs,22px));line-height:1.5}
+.show-body .req{font-weight:800;border-left:.3em solid #c8102e;padding-left:.5em;margin:0 0 .7em}
+.show-body .sub{font-size:.72em;color:#444;margin:.2em 0 .8em}
+.show-body .addr{font-size:1.35em;font-weight:800;margin:.1em 0 .3em}
+.show-body .lm{font-size:.95em;margin:0 0 .7em}
+.show-body .box{border:2px solid #111;border-radius:12px;padding:.5em .7em;margin:.5em 0}
+.show-body .row{display:flex;justify-content:space-between;gap:.5em;flex-wrap:wrap}
+.show-body .tel{font-size:1.15em;font-weight:800;color:#111;text-decoration:none}
+.show-foot{font-size:.8rem;color:#555;margin-top:12px}
+
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:.9rem;opacity:0;transition:.25s;pointer-events:none;z-index:60;max-width:calc(100% - 32px)}
+.toast.show-t{opacity:1;transform:translateX(-50%) translateY(0)}
+@media (max-width:420px){ .kv{grid-template-columns:92px 1fr} .count .big{font-size:2.2rem} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><span class="mark" aria-hidden="true">!</span><span data-t="appName"></span></div>
+    <select class="lang" id="lang" aria-label="Language">
+      <option value="en">English</option>
+      <option value="zh">中文</option>
+      <option value="ko">한국어</option>
+      <option value="ja">日本語</option>
+    </select>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tabT" aria-selected="true" data-t="tabTraveler"></button>
+    <button type="button" role="tab" id="tabG" aria-selected="false" data-t="tabGuide"></button>
+  </div>
+
+  <!-- 旅行者の画面 -->
+  <section id="viewT" role="tabpanel" aria-labelledby="tabT">
+    <div class="count" id="count">
+      <div class="lbl" id="countLbl"></div>
+      <div class="big" id="countBig">--:--</div>
+      <div class="at" id="countAt"></div>
+    </div>
+
+    <div class="card">
+      <h2 data-t="whoTitle"></h2>
+      <div class="who" role="radiogroup">
+        <label><input type="radio" name="who" value="taxi" checked><span><i aria-hidden="true">🚕</i><b data-t="whoTaxi"></b></span></label>
+        <label><input type="radio" name="who" value="station"><span><i aria-hidden="true">🚉</i><b data-t="whoStation"></b></span></label>
+        <label><input type="radio" name="who" value="person"><span><i aria-hidden="true">🙋</i><b data-t="whoPerson"></b></span></label>
+      </div>
+      <button type="button" class="btn primary" id="showBtn" data-t="showBtn"></button>
+      <div class="btn-row">
+        <a class="btn" id="callBtn" href="#" data-t="callBtn"></a>
+        <button type="button" class="btn" id="copyAddr" data-t="copyAddr"></button>
+      </div>
+    </div>
+
+    <div class="card place">
+      <h2 data-t="meetTitle"></h2>
+      <div class="jp" id="pJp"></div>
+      <div class="en" id="pEn"></div>
+      <dl class="kv">
+        <dt data-t="kAddr"></dt><dd id="pAddr"></dd>
+        <dt data-t="kLandmark"></dt><dd id="pLm"></dd>
+        <dt data-t="kTime"></dt><dd id="pTime"></dd>
+        <dt data-t="kGuide"></dt><dd id="pGuide"></dd>
+        <dt data-t="kTour"></dt><dd id="pTour"></dd>
+      </dl>
+      <p class="preview-note" id="pMsg" hidden></p>
+    </div>
+
+    <div class="card">
+      <h2 data-t="tipsTitle"></h2>
+      <ol class="steps">
+        <li data-t="tip1"></li>
+        <li data-t="tip2"></li>
+        <li data-t="tip3"></li>
+        <li data-t="tip4"></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ガイドの設定画面 -->
+  <section id="viewG" role="tabpanel" aria-labelledby="tabG" hidden>
+    <div class="card">
+      <h2 data-t="gTitle"></h2>
+      <p class="muted" data-t="gLead" style="margin-top:0"></p>
+
+      <label class="f" for="iTour" data-t="fTour"></label>
+      <input id="iTour" autocomplete="off">
+
+      <label class="f" for="iPlaceJp"><span data-t="fPlaceJp"></span> <small data-t="fPlaceJpHint"></small></label>
+      <input id="iPlaceJp" autocomplete="off">
+
+      <label class="f" for="iPlaceEn" data-t="fPlaceEn"></label>
+      <input id="iPlaceEn" autocomplete="off">
+
+      <label class="f" for="iAddr"><span data-t="fAddr"></span> <small data-t="fAddrHint"></small></label>
+      <textarea id="iAddr"></textarea>
+
+      <label class="f" for="iLm"><span data-t="fLm"></span> <small data-t="fLmHint"></small></label>
+      <input id="iLm" autocomplete="off">
+
+      <label class="f" data-t="fTime"></label>
+      <div class="grid2">
+        <input type="date" id="iDate" aria-label="Date">
+        <input type="time" id="iTime" aria-label="Time">
+      </div>
+
+      <div class="grid2">
+        <div>
+          <label class="f" for="iGuide" data-t="fGuide"></label>
+          <input id="iGuide" autocomplete="off">
+        </div>
+        <div>
+          <label class="f" for="iTel" data-t="fTel"></label>
+          <input id="iTel" type="tel" inputmode="tel" autocomplete="off">
+        </div>
+      </div>
+
+      <label class="f" for="iMsg"><span data-t="fMsg"></span> <small data-t="fMsgHint"></small></label>
+      <textarea id="iMsg"></textarea>
+
+      <div class="btn-row">
+        <button type="button" class="btn" id="sampleBtn" data-t="sampleBtn"></button>
+        <button type="button" class="btn" id="previewBtn" data-t="previewBtn"></button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 data-t="shareTitle"></h2>
+      <p class="muted" data-t="shareLead" style="margin-top:0"></p>
+      <div class="share">
+        <input id="shareUrl" readonly aria-label="Share link">
+        <button type="button" class="btn primary" id="copyLink" data-t="copyLink"></button>
+      </div>
+      <p class="preview-note" data-t="privacy"></p>
+    </div>
+  </section>
+</div>
+
+<!-- 日本語の見せるカード（全画面） -->
+<div class="show" id="show" hidden role="dialog" aria-modal="true" aria-label="Japanese card">
+  <div class="show-bar">
+    <span aria-hidden="true">A</span>
+    <input type="range" id="fs" min="16" max="40" value="24" aria-label="Text size">
+    <span aria-hidden="true" style="font-size:1.3rem">A</span>
+    <button type="button" id="closeShow" data-t="close"></button>
+  </div>
+  <div class="show-body" id="showBody" lang="ja"></div>
+  <div class="show-foot" id="showFoot"></div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ===== 文言 =====
+  var T = {
+    en:{
+      appName:"Lost Tour Card", tabTraveler:"I'm lost", tabGuide:"Guide setup",
+      until:"Time left until meeting", late:"Meeting time has passed — call your guide now", soon:"Hurry! Meeting time is soon",
+      at:"Meet at {t}", noTime:"No meeting time set",
+      whoTitle:"Who will you show this to?", whoTaxi:"Taxi driver", whoStation:"Station staff", whoPerson:"Someone nearby",
+      showBtn:"Show card in Japanese", callBtn:"📞 Call guide", copyAddr:"Copy address",
+      meetTitle:"Meeting point", kAddr:"Address", kLandmark:"Landmark", kTime:"Time", kGuide:"Guide", kTour:"Tour",
+      tipsTitle:"If you get separated",
+      tip1:"Stay calm. Stop walking and check this page.",
+      tip2:"Call your guide using the button above.",
+      tip3:"Show the Japanese card to a taxi driver, station staff or a shop clerk. They will help.",
+      tip4:"If it is an emergency, call 110 (police) or 119 (ambulance / fire).",
+      gTitle:"Set up the card for your group", gLead:"Fill in today's meeting point. Your travelers open the link you share and see this card on their phone.",
+      fTour:"Tour name", fPlaceJp:"Meeting point (Japanese)", fPlaceJpHint:"shown big on the card", fPlaceEn:"Meeting point (English)",
+      fAddr:"Address in Japanese", fAddrHint:"for taxi drivers", fLm:"Landmark in Japanese", fLmHint:"e.g. in front of the clock tower",
+      fTime:"Meeting date & time", fGuide:"Guide name", fTel:"Guide phone", fMsg:"Note for travelers", fMsgHint:"optional",
+      sampleBtn:"Fill sample data", previewBtn:"Preview traveler view",
+      shareTitle:"Share with your group", shareLead:"Send this link by chat or show it as a QR code with any QR app. The card data is inside the link itself.",
+      copyLink:"Copy", privacy:"Nothing is sent to a server. The details live only in the link and on each phone.",
+      close:"Close", copied:"Copied", empty:"(not set)",
+      showFoot:"Show this screen to the person. Tap Close to go back.",
+      noData:"No card yet. Ask your guide for the link, or open Guide setup."
+    },
+    zh:{
+      appName:"走散求助卡", tabTraveler:"我走散了", tabGuide:"导游设置",
+      until:"距离集合还有", late:"已过集合时间——请立即联系导游", soon:"快到集合时间了！",
+      at:"集合时间 {t}", noTime:"未设置集合时间",
+      whoTitle:"给谁看？", whoTaxi:"出租车司机", whoStation:"车站工作人员", whoPerson:"附近的人",
+      showBtn:"显示日语卡片", callBtn:"📞 打电话给导游", copyAddr:"复制地址",
+      meetTitle:"集合地点", kAddr:"地址", kLandmark:"标志物", kTime:"时间", kGuide:"导游", kTour:"旅行团",
+      tipsTitle:"走散时怎么办",
+      tip1:"保持冷静，停下来查看本页面。",
+      tip2:"用上方按钮给导游打电话。",
+      tip3:"把日语卡片给出租车司机、车站工作人员或店员看，他们会帮助你。",
+      tip4:"紧急情况请拨打110（警察）或119（急救・消防）。",
+      gTitle:"为团队设置卡片", gLead:"填写今天的集合地点。游客打开你分享的链接即可在手机上看到卡片。",
+      fTour:"旅行团名称", fPlaceJp:"集合地点（日语）", fPlaceJpHint:"在卡片上大字显示", fPlaceEn:"集合地点（英语）",
+      fAddr:"日语地址", fAddrHint:"给出租车司机看", fLm:"日语标志物", fLmHint:"例：钟楼前",
+      fTime:"集合日期和时间", fGuide:"导游姓名", fTel:"导游电话", fMsg:"给游客的备注", fMsgHint:"可选",
+      sampleBtn:"填入示例", previewBtn:"预览游客画面",
+      shareTitle:"分享给团员", shareLead:"通过聊天发送链接，或用二维码App生成二维码。卡片内容就在链接里。",
+      copyLink:"复制", privacy:"不会发送到任何服务器。信息只保存在链接和各自的手机里。",
+      close:"关闭", copied:"已复制", empty:"（未设置）",
+      showFoot:"请把此画面给对方看。点“关闭”返回。",
+      noData:"还没有卡片。请向导游索取链接，或打开导游设置。"
+    },
+    ko:{
+      appName:"미아 도움 카드", tabTraveler:"길을 잃었어요", tabGuide:"가이드 설정",
+      until:"집합까지 남은 시간", late:"집합 시간이 지났습니다 — 지금 가이드에게 전화하세요", soon:"서두르세요! 곧 집합 시간입니다",
+      at:"집합 시간 {t}", noTime:"집합 시간 미설정",
+      whoTitle:"누구에게 보여줄까요?", whoTaxi:"택시 기사", whoStation:"역무원", whoPerson:"주변 사람",
+      showBtn:"일본어 카드 보여주기", callBtn:"📞 가이드에게 전화", copyAddr:"주소 복사",
+      meetTitle:"집합 장소", kAddr:"주소", kLandmark:"표지물", kTime:"시간", kGuide:"가이드", kTour:"투어",
+      tipsTitle:"일행과 떨어졌을 때",
+      tip1:"침착하게 멈춰서 이 페이지를 확인하세요.",
+      tip2:"위 버튼으로 가이드에게 전화하세요.",
+      tip3:"일본어 카드를 택시 기사, 역무원, 가게 직원에게 보여주세요. 도와줄 거예요.",
+      tip4:"긴급 상황에는 110(경찰) 또는 119(구급・소방)에 전화하세요.",
+      gTitle:"그룹용 카드 설정", gLead:"오늘의 집합 장소를 입력하세요. 여행자는 공유한 링크를 열어 휴대폰에서 카드를 봅니다.",
+      fTour:"투어 이름", fPlaceJp:"집합 장소(일본어)", fPlaceJpHint:"카드에 크게 표시", fPlaceEn:"집합 장소(영어)",
+      fAddr:"일본어 주소", fAddrHint:"택시 기사용", fLm:"일본어 표지물", fLmHint:"예: 시계탑 앞",
+      fTime:"집합 날짜와 시간", fGuide:"가이드 이름", fTel:"가이드 전화번호", fMsg:"여행자에게 메모", fMsgHint:"선택",
+      sampleBtn:"샘플 입력", previewBtn:"여행자 화면 미리보기",
+      shareTitle:"그룹과 공유", shareLead:"채팅으로 링크를 보내거나 QR 앱으로 QR 코드를 보여주세요. 카드 정보는 링크 안에 들어 있습니다.",
+      copyLink:"복사", privacy:"서버로 전송되지 않습니다. 정보는 링크와 각자의 휴대폰에만 있습니다.",
+      close:"닫기", copied:"복사했습니다", empty:"(미설정)",
+      showFoot:"이 화면을 상대에게 보여주세요. 닫기를 누르면 돌아갑니다.",
+      noData:"아직 카드가 없습니다. 가이드에게 링크를 받거나 가이드 설정을 여세요."
+    },
+    ja:{
+      appName:"はぐれた時カード", tabTraveler:"迷子になった", tabGuide:"ガイド設定",
+      until:"集合まであと", late:"集合時刻を過ぎました。すぐガイドに電話してください", soon:"集合時刻が近づいています",
+      at:"集合 {t}", noTime:"集合時刻が未設定です",
+      whoTitle:"誰に見せますか？", whoTaxi:"タクシー運転手", whoStation:"駅員", whoPerson:"近くの人",
+      showBtn:"日本語カードを表示", callBtn:"📞 ガイドに電話", copyAddr:"住所をコピー",
+      meetTitle:"集合場所", kAddr:"住所", kLandmark:"目印", kTime:"時刻", kGuide:"ガイド", kTour:"ツアー",
+      tipsTitle:"はぐれたときは",
+      tip1:"落ち着いて立ち止まり、このページを確認してください。",
+      tip2:"上のボタンでガイドに電話してください。",
+      tip3:"日本語カードをタクシー運転手・駅員・お店の人に見せてください。",
+      tip4:"緊急時は110（警察）か119（救急・消防）へ。",
+      gTitle:"グループ用のカードを作る", gLead:"今日の集合場所を入力してください。共有したリンクを旅行者が開くと、スマホにこのカードが表示されます。",
+      fTour:"ツアー名", fPlaceJp:"集合場所（日本語）", fPlaceJpHint:"カードに大きく表示", fPlaceEn:"集合場所（英語）",
+      fAddr:"日本語の住所", fAddrHint:"タクシー運転手向け", fLm:"日本語の目印", fLmHint:"例：時計台の前",
+      fTime:"集合の日時", fGuide:"ガイド名", fTel:"ガイドの電話番号", fMsg:"旅行者へのひとこと", fMsgHint:"任意",
+      sampleBtn:"サンプルを入れる", previewBtn:"旅行者の画面を見る",
+      shareTitle:"グループに共有する", shareLead:"このリンクをチャットで送るか、QRコードアプリでQRにして見せてください。カードの内容はリンクの中に入っています。",
+      copyLink:"コピー", privacy:"サーバーには何も送りません。情報はリンクとそれぞれのスマホの中だけにあります。",
+      close:"閉じる", copied:"コピーしました", empty:"（未設定）",
+      showFoot:"この画面を相手に見せてください。「閉じる」で戻ります。",
+      noData:"カードがまだありません。ガイドにリンクをもらうか、ガイド設定を開いてください。"
+    }
+  };
+
+  // 日本語カードの依頼文（相手別）
+  var REQ = {
+    taxi:{ head:"この場所まで乗せてください。", sub:"ツアーの集合場所に戻りたい外国人旅行者です。下の住所までお願いします。" },
+    station:{ head:"この場所への行き方を教えてください。", sub:"ツアーからはぐれた外国人旅行者です。下の集合場所に戻りたいです。乗る電車・出口を教えていただけると助かります。" },
+    person:{ head:"この場所への道を教えてください。", sub:"ツアーからはぐれた外国人旅行者です。下の集合場所に戻りたいです。分からない場合は、ガイドに電話をかけていただけますか。" }
+  };
+
+  // 架空のサンプル
+  function sample(){
+    var d = new Date(Date.now() + 90 * 60000);
+    d.setMinutes(Math.round(d.getMinutes() / 15) * 15, 0, 0);
+    return {
+      tour:"さくら半日ウォーキングツアー", pj:"さくら広場 時計台前", pe:"Sakura Plaza, in front of the clock tower",
+      ad:"東京都架空区桜町1丁目2-3 さくら広場", lm:"大きな時計台の前。赤い旗を持ったガイドがいます。",
+      dt:ymd(d), tm:pad(d.getHours()) + ":" + pad(d.getMinutes()),
+      gn:"山田 花子", tel:"090-0000-0000", msg:"Please come back 5 minutes early. Free Wi-Fi is available at the plaza."
+    };
+  }
+
+  var KEY = "lost-tour-card-v1";
+  var data = null, lang = "en", who = "taxi";
+
+  function $(id){ return document.getElementById(id); }
+  function pad(n){ return (n < 10 ? "0" : "") + n; }
+  function ymd(d){ return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function t(k){ return (T[lang] && T[lang][k]) || T.en[k] || ""; }
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+  function enc(o){
+    var s = btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+    return s.replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  }
+  function dec(s){
+    s = s.replace(/-/g,"+").replace(/_/g,"/"); while(s.length % 4) s += "=";
+    return JSON.parse(decodeURIComponent(escape(atob(s))));
+  }
+  function store(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  function read(k){ try{ return JSON.parse(localStorage.getItem(k) || "null"); }catch(e){ return null; } }
+
+  function meetDate(){
+    if(!data || !data.dt || !data.tm) return null;
+    var d = new Date(data.dt + "T" + data.tm);
+    return isNaN(d) ? null : d;
+  }
+  function fmtMeet(d){
+    var loc = {en:"en-US", zh:"zh-CN", ko:"ko-KR", ja:"ja-JP"}[lang];
+    try{ return d.toLocaleString(loc, {month:"short", day:"numeric", weekday:"short", hour:"2-digit", minute:"2-digit"}); }
+    catch(e){ return data.dt + " " + data.tm; }
+  }
+  function jpMeet(d){
+    var w = ["日","月","火","水","木","金","土"][d.getDay()];
+    return (d.getMonth() + 1) + "月" + d.getDate() + "日(" + w + ") " + d.getHours() + "時" + pad(d.getMinutes()) + "分";
+  }
+  function telHref(){ return data && data.tel ? "tel:" + data.tel.replace(/[^\d+]/g, "") : ""; }
+
+  // ===== 描画 =====
+  function applyLang(){
+    document.documentElement.lang = lang === "zh" ? "zh-CN" : lang;
+    document.querySelectorAll("[data-t]").forEach(function(el){ el.textContent = t(el.getAttribute("data-t")); });
+    renderTraveler(); renderCount();
+  }
+
+  function renderTraveler(){
+    var none = !data || !(data.pj || data.ad);
+    var v = function(x){ return x ? esc(x) : '<span class="muted">' + esc(t("empty")) + '</span>'; };
+    $("pJp").innerHTML = none ? '<span class="muted" style="font-size:1rem;font-weight:400">' + esc(t("noData")) + '</span>' : esc(data.pj || "");
+    $("pEn").textContent = none ? "" : (data.pe || "");
+    var md = meetDate();
+    $("pAddr").innerHTML = v(data && data.ad);
+    $("pLm").innerHTML = v(data && data.lm);
+    $("pTime").innerHTML = md ? esc(fmtMeet(md)) : v("");
+    $("pGuide").innerHTML = data && (data.gn || data.tel) ? esc((data.gn || "") + (data.tel ? "  " + data.tel : "")) : v("");
+    $("pTour").innerHTML = v(data && data.tour);
+    if(data && data.msg){ $("pMsg").hidden = false; $("pMsg").textContent = data.msg; } else $("pMsg").hidden = true;
+
+    var href = telHref();
+    $("callBtn").setAttribute("href", href || "#");
+    $("callBtn").setAttribute("aria-disabled", href ? "false" : "true");
+    $("callBtn").style.opacity = href ? "1" : ".45";
+    $("showBtn").disabled = none; $("showBtn").style.opacity = none ? ".45" : "1";
+    $("copyAddr").disabled = !(data && data.ad);
+  }
+
+  function renderCount(){
+    var md = meetDate(), box = $("count");
+    box.className = "count";
+    if(!md){
+      $("countLbl").textContent = t("noTime"); $("countBig").textContent = "--:--"; $("countAt").textContent = "";
+      return;
+    }
+    var ms = md - Date.now();
+    var mins = Math.floor(Math.abs(ms) / 60000), secs = Math.floor(Math.abs(ms) / 1000) % 60;
+    var h = Math.floor(mins / 60), m = mins % 60;
+    var txt = (h > 0 ? h + ":" + pad(m) : m) + ":" + pad(secs);
+    if(ms < 0){
+      box.classList.add("c-bad"); $("countLbl").textContent = t("late"); $("countBig").textContent = "−" + txt;
+    }else if(ms < 15 * 60000){
+      box.classList.add("c-warn"); $("countLbl").textContent = t("soon"); $("countBig").textContent = txt;
+    }else{
+      box.classList.add("c-ok"); $("countLbl").textContent = t("until"); $("countBig").textContent = txt;
+    }
+    $("countAt").textContent = t("at").replace("{t}", fmtMeet(md));
+  }
+
+  function renderShow(){
+    var r = REQ[who], md = meetDate();
+    var html = '<p class="req">' + esc(r.head) + '</p><p class="sub">' + esc(r.sub) + '</p>';
+    html += '<div class="box"><div class="sub" style="margin:0">集合場所</div><div class="addr">' + esc(data.pj || "") + '</div>';
+    if(data.ad) html += '<div style="font-weight:700">' + esc(data.ad).replace(/\n/g, "<br>") + '</div>';
+    if(data.lm) html += '<div class="lm">目印：' + esc(data.lm) + '</div>';
+    html += '</div>';
+    if(md) html += '<div class="box row"><span>集合時刻</span><b>' + esc(jpMeet(md)) + '</b></div>';
+    if(data.tel || data.gn){
+      html += '<div class="box"><div class="sub" style="margin:0">ガイドの連絡先' + (data.tour ? '（' + esc(data.tour) + '）' : '') + '</div>' +
+        '<div class="row"><span>' + esc(data.gn || "") + '</span>' +
+        (data.tel ? '<a class="tel" href="' + esc(telHref()) + '">' + esc(data.tel) + '</a>' : '') + '</div></div>';
+    }
+    html += '<p class="sub" style="margin-top:.8em">ご協力ありがとうございます。</p>';
+    $("showBody").innerHTML = html;
+    $("showFoot").textContent = t("showFoot");
+  }
+
+  // ===== ガイド設定 =====
+  var FIELDS = {iTour:"tour", iPlaceJp:"pj", iPlaceEn:"pe", iAddr:"ad", iLm:"lm", iDate:"dt", iTime:"tm", iGuide:"gn", iTel:"tel", iMsg:"msg"};
+  function fillForm(o){ Object.keys(FIELDS).forEach(function(id){ $(id).value = (o && o[FIELDS[id]]) || ""; }); }
+  function readForm(){
+    var o = {}; Object.keys(FIELDS).forEach(function(id){ var v = $(id).value.trim(); if(v) o[FIELDS[id]] = v; });
+    return o;
+  }
+  function shareUrl(o){ return location.href.split("#")[0] + "#c=" + enc(o); }
+  function onForm(){
+    var o = readForm();
+    store(KEY + "-guide", o);
+    $("shareUrl").value = shareUrl(o);
+  }
+
+  function setTab(which){
+    var trav = which === "t";
+    $("tabT").setAttribute("aria-selected", trav); $("tabG").setAttribute("aria-selected", !trav);
+    $("viewT").hidden = !trav; $("viewG").hidden = trav;
+    if(trav) window.scrollTo(0, 0);
+  }
+
+  function toast(msg){
+    var el = $("toast"); el.textContent = msg; el.classList.add("show-t");
+    clearTimeout(toast.t); toast.t = setTimeout(function(){ el.classList.remove("show-t"); }, 1600);
+  }
+  function copy(text){
+    function fb(){
+      var ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try{ document.execCommand("copy"); toast(t("copied")); }catch(e){}
+      document.body.removeChild(ta);
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function(){ toast(t("copied")); }, fb);
+    else fb();
+  }
+
+  function loadFromHash(){
+    var m = location.hash.match(/[#&]c=([^&]+)/);
+    if(!m) return false;
+    try{ data = dec(m[1]); store(KEY + "-card", data); return true; }catch(e){ return false; }
+  }
+
+  // ===== 初期化 =====
+  function init(){
+    var saved = read(KEY + "-lang");
+    if(saved && T[saved]) lang = saved;
+    else{
+      var nl = (navigator.language || "en").slice(0, 2);
+      lang = T[nl] ? nl : "en";
+    }
+    $("lang").value = lang;
+
+    var fromLink = loadFromHash();
+    if(!fromLink) data = read(KEY + "-card");
+    var g = read(KEY + "-guide");
+    fillForm(g || (fromLink ? data : null));
+    if(!data && g) data = g;
+    $("shareUrl").value = shareUrl(readForm());
+
+    $("lang").addEventListener("change", function(){ lang = this.value; store(KEY + "-lang", lang); applyLang(); });
+    $("tabT").addEventListener("click", function(){ setTab("t"); });
+    $("tabG").addEventListener("click", function(){ setTab("g"); });
+
+    document.querySelectorAll('input[name="who"]').forEach(function(r){
+      r.addEventListener("change", function(){ who = this.value; });
+    });
+    $("showBtn").addEventListener("click", function(){
+      if(!data) return;
+      renderShow(); $("show").hidden = false; document.body.style.overflow = "hidden"; $("closeShow").focus();
+    });
+    $("closeShow").addEventListener("click", function(){ $("show").hidden = true; document.body.style.overflow = ""; $("showBtn").focus(); });
+    document.addEventListener("keydown", function(e){ if(e.key === "Escape" && !$("show").hidden) $("closeShow").click(); });
+    $("fs").addEventListener("input", function(){ $("showBody").style.setProperty("--fs", this.value + "px"); store(KEY + "-fs", this.value); });
+    var fs = read(KEY + "-fs"); if(fs){ $("fs").value = fs; }
+    $("showBody").style.setProperty("--fs", $("fs").value + "px");
+
+    $("callBtn").addEventListener("click", function(e){ if(!telHref()) e.preventDefault(); });
+    $("copyAddr").addEventListener("click", function(){ if(data && data.ad) copy((data.pj ? data.pj + "\n" : "") + data.ad); });
+
+    Object.keys(FIELDS).forEach(function(id){ $(id).addEventListener("input", onForm); });
+    $("sampleBtn").addEventListener("click", function(){ fillForm(sample()); onForm(); });
+    $("previewBtn").addEventListener("click", function(){
+      data = readForm(); store(KEY + "-card", data);
+      try{ history.replaceState(null, "", shareUrl(data)); }catch(e){}
+      renderTraveler(); renderCount(); setTab("t");
+    });
+    $("copyLink").addEventListener("click", function(){ onForm(); copy($("shareUrl").value); });
+    window.addEventListener("hashchange", function(){ if(loadFromHash()){ fillForm(data); renderTraveler(); renderCount(); setTab("t"); } });
+
+    applyLang();
+    setTab(data ? "t" : "g");
+    setInterval(renderCount, 1000);
+  }
+  init();
+})();
+</script>
+</body>
+</html>
